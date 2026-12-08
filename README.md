@@ -1,5 +1,7 @@
 # DungeonBox Voice Studio
 
+![Logo](dungeonbox_voicestudio.jpeg)
+
 Нативная утилита на **Rust (Win32 + Direct2D + DirectWrite + DWM)** для подключения качественной русской и мультиязычной озвучки в **DungeonBox**: поддерживаются нейросетевые голоса сервиса **Fish Audio** и локальные офлайн-голоса **Silero TTS**.
 
 - **Один автономный файл (`~848 КБ`):** `DungeonBoxVoiceStudio.exe` уже содержит встроенную обёртку `RTVoiceTTSWrapper.exe` и не требует установки `.NET` или `Visual C++ Redistributable`.
