@@ -1,0 +1,19 @@
+[package]
+name = "rtvoice-tts-wrapper"
+edition.workspace = true
+version.workspace = true
+
+[[bin]]
+name = "RTVoiceTTSWrapper"
+path = "src/main.rs"
+
+[dependencies]
+dungeonbox-core = { path = "../core" }
+windows-core = "0.62"
+
+[dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_Networking_WinHttp",
+]

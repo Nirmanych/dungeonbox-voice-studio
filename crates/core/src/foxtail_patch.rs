@@ -1,0 +1,163 @@
+use std::fs;
+use std::io::{Read, Seek, SeekFrom};
+use windows::Win32::Foundation::CloseHandle;
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+};
+
+use crate::steam::{get_foxtail_dll_bak_path, get_foxtail_dll_path};
+
+pub fn is_dungeonbox_running() -> bool {
+    unsafe {
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+            return false;
+        };
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut found = false;
+        if Process32FirstW(snap, &mut entry).is_ok() {
+            loop {
+                let len = entry
+                    .szExeFile
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(entry.szExeFile.len());
+                let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
+                if name.eq_ignore_ascii_case("DungeonBox.exe") {
+                    found = true;
+                    break;
+                }
+                if Process32NextW(snap, &mut entry).is_err() {
+                    break;
+                }
+            }
+        }
+        let _ = CloseHandle(snap);
+        found
+    }
+}
+
+const RT_SPEAKER_OFFSET: usize = 0x62882;
+const ANSWER_NARRATION_OFFSET: usize = 0x285873;
+
+fn is_pattern_at(data: &[u8], off: usize) -> bool {
+    if off + 25 > data.len() {
+        return false;
+    }
+    data[off] == 0x22
+        && data[off + 5] == 0x22
+        && data[off + 6] == 0x00
+        && data[off + 7] == 0x00
+        && data[off + 8] == 0xC0
+        && data[off + 9] == 0x3F
+        && data[off + 10] == 0x22
+        && data[off + 15] == 0x03
+        && data[off + 16] == 0x7B
+        && data[off + 17] == 0xE3
+        && data[off + 18] == 0x4D
+        && data[off + 19] == 0x00
+        && data[off + 20] == 0x04
+        && data[off + 21] == 0x73
+        && data[off + 22] == 0xC4
+        && data[off + 23] == 0x12
+        && data[off + 24] == 0x00
+}
+
+fn is_answer_pattern_at(data: &[u8], off: usize) -> bool {
+    if off + 31 > data.len() {
+        return false;
+    }
+    data[off] == 0x22
+        && data[off + 5..off + 10] == [0x22, 0x00, 0x00, 0xC0, 0x3F]
+        && data[off + 10..off + 15] == [0x22, 0x00, 0x00, 0xA0, 0x41]
+        && data[off + 15] == 0x22
+        && data[off + 20] == 0x14
+        && data[off + 21..off + 26] == [0x73, 0x7D, 0x12, 0x00, 0x06]
+        && data[off + 26..off + 31] == [0x7D, 0xD7, 0x65, 0x00, 0x04]
+}
+
+fn find_timeout_offset(data: &[u8]) -> Option<usize> {
+    if is_pattern_at(data, RT_SPEAKER_OFFSET) {
+        return Some(RT_SPEAKER_OFFSET);
+    }
+    (0..=data.len().saturating_sub(25)).find(|&i| is_pattern_at(data, i))
+}
+
+fn find_answer_timeout_offset(data: &[u8]) -> Option<usize> {
+    if is_answer_pattern_at(data, ANSWER_NARRATION_OFFSET) {
+        return Some(ANSWER_NARRATION_OFFSET);
+    }
+    (0..=data.len().saturating_sub(31)).find(|&i| is_answer_pattern_at(data, i))
+}
+
+pub fn get_game_timeout_seconds() -> Option<f32> {
+    let path = get_foxtail_dll_path()?;
+    if let Ok(mut file) = fs::File::open(&path) {
+        let mut rt_buf = [0u8; 25];
+        let mut ans_buf = [0u8; 31];
+        if file.seek(SeekFrom::Start(RT_SPEAKER_OFFSET as u64)).is_ok()
+            && file.read_exact(&mut rt_buf).is_ok()
+            && is_pattern_at(&rt_buf, 0)
+            && file.seek(SeekFrom::Start(ANSWER_NARRATION_OFFSET as u64)).is_ok()
+            && file.read_exact(&mut ans_buf).is_ok()
+            && is_answer_pattern_at(&ans_buf, 0)
+        {
+            let rt_sec = f32::from_le_bytes(rt_buf[1..5].try_into().ok()?);
+            let ans_sec = f32::from_le_bytes(ans_buf[1..5].try_into().ok()?);
+            return Some(rt_sec.min(ans_sec));
+        }
+    }
+    let data = fs::read(&path).ok()?;
+    let off = find_timeout_offset(&data)?;
+    let rt_sec = f32::from_le_bytes(data[off + 1..off + 5].try_into().ok()?);
+    if let Some(ans_off) = find_answer_timeout_offset(&data) {
+        let ans_sec = f32::from_le_bytes(data[ans_off + 1..ans_off + 5].try_into().ok()?);
+        return Some(rt_sec.min(ans_sec));
+    }
+    Some(rt_sec)
+}
+
+pub fn patch_foxtail_timeout(target_seconds: f32) -> Result<bool, String> {
+    if is_dungeonbox_running() {
+        return Err("DungeonBox is running".to_string());
+    }
+    let path = get_foxtail_dll_path().ok_or_else(|| "Foxtail.dll not found".to_string())?;
+    let mut data = fs::read(&path).map_err(|e| format!("Failed to read Foxtail.dll: {e}"))?;
+    let off = find_timeout_offset(&data)
+        .ok_or_else(|| "RTSpeakerService timeout signature not found in Foxtail.dll".to_string())?;
+    let ans_off = find_answer_timeout_offset(&data);
+
+    let bak = get_foxtail_dll_bak_path().ok_or_else(|| "Backup path error".to_string())?;
+    let mut backed_up = false;
+    if !bak.exists() {
+        fs::copy(&path, &bak).map_err(|e| format!("Failed to create Foxtail.dll.bak: {e}"))?;
+        backed_up = true;
+    }
+
+    let fbytes = target_seconds.to_le_bytes();
+    data[off + 1..off + 5].copy_from_slice(&fbytes);
+    data[off + 11..off + 15].copy_from_slice(&fbytes);
+    if let Some(aoff) = ans_off {
+        data[aoff + 1..aoff + 5].copy_from_slice(&fbytes);
+        data[aoff + 16..aoff + 20].copy_from_slice(&fbytes);
+    }
+    fs::write(&path, &data).map_err(|e| format!("Failed to write Foxtail.dll: {e}"))?;
+
+    Ok(backed_up)
+}
+
+pub fn restore_foxtail_dll() -> Result<bool, String> {
+    if is_dungeonbox_running() {
+        return Err("DungeonBox is running".to_string());
+    }
+    let path = get_foxtail_dll_path().ok_or_else(|| "Foxtail.dll not found".to_string())?;
+    let bak = get_foxtail_dll_bak_path().ok_or_else(|| "Backup path error".to_string())?;
+    if bak.exists() {
+        fs::copy(&bak, &path).map_err(|e| format!("Failed to restore Foxtail.dll: {e}"))?;
+        return Ok(true);
+    }
+    patch_foxtail_timeout(5.0)?;
+    Ok(false)
+}
