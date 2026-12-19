@@ -1,7 +1,5 @@
 <div align="center">
 
-<sub>**English** · [Русский](README.ru.md)</sub>
-
 # DungeonBox Voice Studio
 
 **Custom neural and offline voices for DungeonBox.**
@@ -23,6 +21,10 @@ patch.
 [Русская версия](README.ru.md)
 
 </div>
+
+This document is also available in:
+
+- [**Russian / Русский**](README.ru.md)
 
 ---
 

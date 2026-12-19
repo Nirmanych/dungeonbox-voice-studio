@@ -1,7 +1,5 @@
 <div align="center">
 
-<sub>[English](README.md) · **Русский**</sub>
-
 # DungeonBox Voice Studio
 
 **Кастомная нейросетевая и офлайн-озвучка для DungeonBox.**
@@ -23,6 +21,10 @@
 [English version](README.md)
 
 </div>
+
+Этот документ также доступен на:
+
+- [**English / Английский**](README.md)
 
 ---
 
