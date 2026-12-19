@@ -1,49 +1,141 @@
+<div align="center">
+
+<sub>**English** · [Русский](README.ru.md)</sub>
+
 # DungeonBox Voice Studio
 
-![Logo](dungeonbox_voicestudio.jpeg)
+**Custom neural and offline voices for DungeonBox.**
 
-Нативная утилита на **Rust (Win32 + Direct2D + DirectWrite + DWM)** для подключения качественной русской и мультиязычной озвучки в **DungeonBox**: поддерживаются нейросетевые голоса сервиса **Fish Audio** и локальные офлайн-голоса **Silero TTS**.
+A native utility written in **Rust (Win32 + Direct2D + DirectWrite + DWM)** that
+connects **Fish Audio** neural voices and local offline **Silero SAPI5** voices
+to **DungeonBox**, with automatic Narrator/NPC voice routing and a 15s timeout
+patch.
 
-- **Один автономный файл (`~848 КБ`):** `DungeonBoxVoiceStudio.exe` уже содержит встроенную обёртку `RTVoiceTTSWrapper.exe` и не требует установки `.NET` или `Visual C++ Redistributable`.
-- **Отдельные голоса:** можно задать разные голоса для **Рассказчика** и **всех НПС** (определяется автоматически по `session-live.log`) + мгновенный резервный голос **Silero**.
-- **Патч таймаута `Foxtail.dll` (5с → 15с):** исправляет обрыв длинных фраз и первого варианта ответа игрока (`RTSpeakerService` и `TextSpeaker`).
-- **Локальный WAV-кэш (до 200 МБ):** повторяющиеся фразы в игре проигрываются мгновенно (`0–2 мс`) без повторных запросов к API.
-- **Обмен паками голосов:** экспорт/импорт `.ini` без вашего API-ключа.
-- **Полная обратимость:** кнопка **«Откатить всё»** восстанавливает оригинальные файлы из `.bak` и возвращает настройки игры.
+[![Stars](https://img.shields.io/github/stars/Nirmanych/dungeonbox-voice-studio?style=for-the-badge&color=7c73ff&labelColor=1f1d31)](https://github.com/Nirmanych/dungeonbox-voice-studio)
+[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0dbd8b?style=for-the-badge&labelColor=1f1d31)](https://github.com/Nirmanych/dungeonbox-voice-studio/releases/latest)
+[![License](https://img.shields.io/github/license/Nirmanych/dungeonbox-voice-studio?style=for-the-badge&color=4c5265&labelColor=1f1d31)](LICENSE)
+[![Latest](https://img.shields.io/github/v/release/Nirmanych/dungeonbox-voice-studio?style=for-the-badge&color=c8d6e5&labelColor=1f1d31&label=latest)](https://github.com/Nirmanych/dungeonbox-voice-studio/releases/latest)
+
+[**Download latest**](https://github.com/Nirmanych/dungeonbox-voice-studio/releases/latest) ·
+[Quick start](#quick-start) ·
+[Good to know](#good-to-know) ·
+[Security & VirusTotal](#security--virustotal) ·
+[Русская версия](README.ru.md)
+
+</div>
 
 ---
 
-## Быстрый старт (для пользователей)
+![DungeonBox Voice Studio overview](dungeonbox_voicestudio.jpeg)
 
-1. **Скачайте** `DungeonBoxVoiceStudio.exe` из раздела **[Releases](../../releases/latest)** и поместите в любую папку.
-2. *(Рекомендуется)* Установите бесплатные офлайн-голоса **Silero SAPI5** со страницы [snakers4/silero-models](https://github.com/snakers4/silero-models) (`SileroTTS_Ru_Setup`) от имени администратора.
-3. Получите бесплатный API-ключ на [fish.audio](https://fish.audio) (**API Keys**) и вставьте его на вкладке **«Fish Audio»** (рекомендуемые бесплатные модели: `s3-pro-free` или более быстрая `s2.1-pro-free`).
-4. **Закройте DungeonBox**, откройте вкладку **«Обзор»** и нажмите **«Установить всё в 1 клик»**, затем выберите голоса на вкладке **«Голоса и роли»** и нажмите **«Применить к игре»**.
+<sub>Overview tab: one-click setup, 15s Foxtail.dll timeout patch, and live TTS latency monitor.</sub>
 
----
+## What DungeonBox Voice Studio does
 
-## Безопасность и VirusTotal
+DungeonBox Voice Studio replaces DungeonBox's default TTS wrapper with a fast,
+native Rust implementation and gives you a clean desktop UI to manage voices,
+roles, API keys, and patches without editing game files by hand.
 
-> Бинарный файл не подписан платным EV-сертификатом, поэтому Windows SmartScreen или эвристика отдельных антивирусов могут показывать предупреждение при первом запуске неизвестного `.exe`.
-> Исходный код полностью открыт — вы можете проверить его или собрать `.exe` самостоятельно одной командой (см. ниже).
+### Voices and roles
 
-| Файл | Размер | SHA-256 | VirusTotal |
+- **Separate Narrator and NPC voices.** Assign one voice to the Narrator and
+  player answers, and a different voice to all NPCs. Speaker roles are detected
+  automatically from `session-live.log`.
+- **Neural cloud or local offline.** Use **Fish Audio** free-tier models
+  (`s3-pro-free` or the faster `s2.1-pro-free`) for expressive character voices,
+  and keep local **Silero SAPI5** voices ready for instant offline fallback.
+- **Silent in-app preview.** Test any configured voice directly inside the
+  studio without launching the game or flashing console windows.
+
+### Built for DungeonBox
+
+- **Version-independent 15s timeout patch.** Extends `Foxtail.dll`'s hardcoded
+  5s TTS timeout to 15s for both `RTSpeakerService` and player answer
+  narration, preventing long lines from being cut off.
+- **Disable built-in cloud voice.** Sets `USE_AI_TTS = 0` so the game stops
+  overriding your chosen voice with its default cloud speaker.
+- **Local WAV cache (up to 200 MB).** Repeated lines replay instantly
+  (`0–2 ms`) without spending extra API requests.
+- **Full rollback in one click.** **Restore All** puts back original
+  `Foxtail.dll` and `RTVoiceTTSWrapper.exe` backups and restores game settings.
+
+### Shareable with friends
+
+- **One standalone file (`~848 KB`).** `DungeonBoxVoiceStudio.exe` embeds
+  `RTVoiceTTSWrapper.exe` and links the C runtime statically (`+crt-static`) —
+  no `.NET` or Visual C++ Redistributable required.
+- **Safe voice pack export/import.** Share `.ini` voice packs with your party;
+  your personal Fish Audio API key is never included in exported files.
+
+## Quick start
+
+1. **Download** `DungeonBoxVoiceStudio.exe` from
+   **[Releases](https://github.com/Nirmanych/dungeonbox-voice-studio/releases/latest)**
+   and place it in any folder.
+2. *(Recommended)* Install free offline **Silero SAPI5** voices from
+   [snakers4/silero-models](https://github.com/snakers4/silero-models)
+   (`SileroTTS_Ru_Setup`) as administrator.
+3. Get a free API key at [fish.audio](https://fish.audio) (**API Keys**) and
+   paste it into the **Fish Audio** tab (`s3-pro-free` or `s2.1-pro-free`).
+4. **Close DungeonBox**, open the **Overview** tab, and click
+   **Install All (1-Click)**. Then pick your voices on **Voices & Roles** and
+   click **Apply to Game**.
+
+## Good to know
+
+- **Windows 10 / 11 (x64).** Native Win32 + Direct2D binary; no external
+  runtime dependencies are required.
+- **Survives Steam game updates.** The `Foxtail.dll` patcher uses
+  version-independent CIL signatures that wildcard .NET metadata token RIDs, and
+  checks `.bak` file sizes before restoring so an older backup never overwrites
+  a newer game update.
+- **Close DungeonBox before patching.** `Foxtail.dll` is locked while the game
+  is running. Voice selection, Fish Audio packs, and previews work anytime.
+- **Free Fish Audio tiers.** `s3-pro-free` and `s2.1-pro-free` work out of the
+  box under Fish Audio's free tier. If the API is slow or times out, Silero
+  SAPI5 takes over automatically as the fallback voice.
+- **Fully reversible.** **Restore All** restores `Foxtail.dll` and
+  `RTVoiceTTSWrapper.exe` from `.bak` and resets `USE_AI_TTS`.
+
+## Security & VirusTotal
+
+> The binary is not signed with a paid EV code-signing certificate, so Windows
+> SmartScreen or individual antivirus heuristics may show a warning on first
+> launch. The source code is completely open — you can inspect it or build the
+> `.exe` yourself with a single command below.
+
+| File | Size | SHA-256 | VirusTotal |
 | :--- | :--- | :--- | :--- |
-| `DungeonBoxVoiceStudio.exe` | `848.00 KB` | `56C7F7DE6B5AB0EB137FE99BD5F73E1BB6B1A33FC4AAB49B02551DC817CB849A` | [Проверить на VirusTotal](https://www.virustotal.com/gui/file/56C7F7DE6B5AB0EB137FE99BD5F73E1BB6B1A33FC4AAB49B02551DC817CB849A) |
-| `RTVoiceTTSWrapper.exe` *(вшита внутрь)* | `329.50 KB` | `E366285EC04088C8E06CC13CA932F0D0800AB79BBDBC6F969C25126C94FA8746` | [Проверить на VirusTotal](https://www.virustotal.com/gui/file/E366285EC04088C8E06CC13CA932F0D0800AB79BBDBC6F969C25126C94FA8746) |
+| `DungeonBoxVoiceStudio.exe` | `848.00 KB` | `F7AB7C279151CE2BD21DBC85189F03B05CDEEE68538317DB53192D82C90FC3C1` | [Check on VirusTotal](https://www.virustotal.com/gui/file/F7AB7C279151CE2BD21DBC85189F03B05CDEEE68538317DB53192D82C90FC3C1) |
+| `RTVoiceTTSWrapper.exe` *(embedded)* | `329.50 KB` | `92761D506F3413E6D4A58D1C7DE17CC807C7D6A9182B5F32CA0947771A16AF74` | [Check on VirusTotal](https://www.virustotal.com/gui/file/92761D506F3413E6D4A58D1C7DE17CC807C7D6A9182B5F32CA0947771A16AF74) |
 
----
+## Build from source
 
-## Сборка из исходников
-
-Требуется **Rust (MSVC toolchain)** и установленные **Build Tools for Visual Studio / Windows SDK**.
+Requires the **Rust MSVC toolchain** and **Build Tools for Visual Studio /
+Windows SDK**.
 
 ```powershell
 .\build.ps1
 ```
 
-Готовые файлы появятся в `target\release\DungeonBoxVoiceStudio.exe` и `target\release\RTVoiceTTSWrapper.exe`.
+Built binaries are written to `target\release\DungeonBoxVoiceStudio.exe` and
+`target\release\RTVoiceTTSWrapper.exe`.
 
-## Лицензия
+## AI Transparency
 
-[MIT](LICENSE)
+I use latest Google models for research, drafting, review and debugging. I
+review and test changes, decide what ships, and own the engineering and
+trust-boundary decisions.
+
+## License
+
+DungeonBox Voice Studio is free and open-source software licensed under the
+[MIT License](LICENSE).
+
+<div align="center">
+
+---
+
+<sub>[Releases](https://github.com/Nirmanych/dungeonbox-voice-studio/releases) · [Issues](https://github.com/Nirmanych/dungeonbox-voice-studio/issues) · [Русский](README.ru.md) · [License](LICENSE)</sub>
+
+</div>
