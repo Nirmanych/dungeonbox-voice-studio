@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "dungeonbox-core"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "sha2",
  "windows",
@@ -64,7 +64,7 @@ dependencies = [
 
 [[package]]
 name = "dungeonbox-voice-studio"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "dungeonbox-core",
  "windows",
@@ -107,7 +107,7 @@ dependencies = [
 
 [[package]]
 name = "rtvoice-tts-wrapper"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "dungeonbox-core",
  "windows",
